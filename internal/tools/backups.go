@@ -18,11 +18,11 @@ func registerBackups(s *mcp.Server, c *pmm.Client) {
 		Name:        "list_backup_artifacts",
 		Description: "List all backup artifacts (completed backups) stored in PMM.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listArtifactsIn) (*mcp.CallToolResult, any, error) {
-		body := map[string]any{}
+		q := url.Values{}
 		if in.ServiceID != "" {
-			body["service_id"] = in.ServiceID
+			q.Set("service_id", in.ServiceID)
 		}
-		return result(c.Post(ctx, "/v1/backups/artifacts", body))
+		return result(c.Get(ctx, "/v1/backups/artifacts", q))
 	})
 
 	// list_scheduled_backups
@@ -30,7 +30,7 @@ func registerBackups(s *mcp.Server, c *pmm.Client) {
 		Name:        "list_scheduled_backups",
 		Description: "List all scheduled backup jobs with their frequency, retention, and status.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
-		return result(c.Post(ctx, "/v1/backups/schedules", map[string]any{}))
+		return result(c.Get(ctx, "/v1/backups/scheduled", url.Values{}))
 	})
 
 	// list_restore_history
@@ -41,11 +41,11 @@ func registerBackups(s *mcp.Server, c *pmm.Client) {
 		Name:        "list_restore_history",
 		Description: "List restore operations history.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listRestoresIn) (*mcp.CallToolResult, any, error) {
-		body := map[string]any{}
+		q := url.Values{}
 		if in.ServiceID != "" {
-			body["service_id"] = in.ServiceID
+			q.Set("service_id", in.ServiceID)
 		}
-		return result(c.Post(ctx, "/v1/backups/restores", body))
+		return result(c.Get(ctx, "/v1/backups/restores", q))
 	})
 
 	// list_pitr_timeranges
@@ -56,7 +56,7 @@ func registerBackups(s *mcp.Server, c *pmm.Client) {
 		Name:        "list_pitr_timeranges",
 		Description: "List available Point-in-Time Recovery (PITR) ranges for a backup artifact.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listPitrIn) (*mcp.CallToolResult, any, error) {
-		return result(c.Post(ctx, "/v1/backups/artifacts/pitrTimeranges", map[string]any{"artifact_id": in.ArtifactID}))
+		return result(c.Get(ctx, "/v1/backups/artifacts/"+in.ArtifactID+"/pitr-timeranges", url.Values{}))
 	})
 
 	// list_backup_locations

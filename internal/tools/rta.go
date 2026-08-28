@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -11,17 +12,17 @@ import (
 func registerRTA(s *mcp.Server, c *pmm.Client) {
 	// list_running_queries — currently executing queries snapshot.
 	type listRunningQueriesIn struct {
-		ServiceIDs []string `json:"service_ids,omitempty" jsonschema:"Restrict to these service IDs. Omit to search all RTA-enabled services."`
+		ServiceIDs []string `json:"service_ids" jsonschema:"Required. One or more RTA-enabled service IDs to search. Use list_rta_services to discover them."`
 		Limit      int      `json:"limit,omitempty" jsonschema:"Maximum number of queries to return."`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_running_queries",
-		Description: "List queries currently executing on RTA-enabled services (PMM's Real-Time Analytics). Snapshot of live activity, not historical.",
+		Description: "List queries currently executing on RTA-enabled services (PMM's Real-Time Analytics). Snapshot of live activity, not historical. Requires at least one service_id.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listRunningQueriesIn) (*mcp.CallToolResult, any, error) {
-		body := map[string]any{}
-		if len(in.ServiceIDs) > 0 {
-			body["service_ids"] = in.ServiceIDs
+		if len(in.ServiceIDs) == 0 {
+			return nil, nil, fmt.Errorf("service_ids is required; use list_rta_services to discover RTA-enabled services")
 		}
+		body := map[string]any{"service_ids": in.ServiceIDs}
 		if in.Limit > 0 {
 			body["limit"] = in.Limit
 		}

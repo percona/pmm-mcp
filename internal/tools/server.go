@@ -89,14 +89,6 @@ func registerServer(s *mcp.Server, c *pmm.Client) {
 		return result(c.Get(ctx, "/v1/server/settings/readonly", url.Values{}))
 	})
 
-	// get_update_status
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "get_update_status",
-		Description: "Get the PMM server update / initialization status. Reports whether the server is still bootstrapping after a restart or upgrade.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
-		return result(c.Post(ctx, "/v1/server/updates:getStatus", map[string]any{}))
-	})
-
 	// check_leadership — HA leader check
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "check_leadership",

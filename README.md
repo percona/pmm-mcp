@@ -6,7 +6,7 @@ written in Go.
 
 It lets an AI assistant (Claude Desktop, Cursor, VS Code, custom agents…) inspect
 your PMM instance in natural language — find slow queries, triage failing health
-checks, audit backups, map your inventory — by exposing **49 read-only tools** over
+checks, audit backups, map your inventory — by exposing **48 read-only tools** over
 the PMM REST API. **No write or mutating operations are available**, by design.
 
 > Built on the official [`github.com/modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk).
@@ -37,7 +37,7 @@ MCP clients over one of two transports:
                        ┌──────────────────────────────┐
   MCP client(s) ──────►│        pmm-mcp            │──────► PMM REST API
   (Claude, Cursor,     │  stdio  OR  Streamable HTTP  │        (/v1/...)
-   VS Code, agents)    │  49 read-only tools          │   Authorization: Bearer glsa_…
+   VS Code, agents)    │  48 read-only tools          │   Authorization: Bearer glsa_…
                        └──────────────────────────────┘
 ```
 
@@ -209,7 +209,6 @@ All 31 tools are **read-only**.
 |---|---|
 | `get_server_version` | PMM version, distribution, timestamp |
 | `check_for_updates` | Whether a PMM update is available |
-| `get_update_status` | Progress / init status of a running server update |
 | `get_server_settings` | Server config: retention, telemetry, STT… |
 | `get_readonly_settings` | Non-sensitive subset of settings (works with Viewer tokens) |
 | `get_server_readiness` | Readiness/liveness probe |
