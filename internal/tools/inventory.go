@@ -126,4 +126,12 @@ func registerInventory(s *mcp.Server, c *pmm.Client) {
 		}
 		return result(c.Post(ctx, "/v1/inventory/agents/getLogs", map[string]any{"agent_id": in.AgentID, "limit": limit}))
 	})
+
+	// list_agent_versions
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_agent_versions",
+		Description: "List installed pmm-agent versions and their update severity. Use to spot agents that lag behind the server.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		return result(c.Get(ctx, "/v1/management/agents/versions", url.Values{}))
+	})
 }

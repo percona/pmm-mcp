@@ -6,7 +6,7 @@ written in Go.
 
 It lets an AI assistant (Claude Desktop, Cursor, VS Code, custom agents…) inspect
 your PMM instance in natural language — find slow queries, triage failing health
-checks, audit backups, map your inventory — by exposing **31 read-only tools** over
+checks, audit backups, map your inventory — by exposing **49 read-only tools** over
 the PMM REST API. **No write or mutating operations are available**, by design.
 
 > Built on the official [`github.com/modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk).
@@ -37,7 +37,7 @@ MCP clients over one of two transports:
                        ┌──────────────────────────────┐
   MCP client(s) ──────►│        pmm-mcp            │──────► PMM REST API
   (Claude, Cursor,     │  stdio  OR  Streamable HTTP  │        (/v1/...)
-   VS Code, agents)    │  31 read-only tools          │   Authorization: Bearer glsa_…
+   VS Code, agents)    │  49 read-only tools          │   Authorization: Bearer glsa_…
                        └──────────────────────────────┘
 ```
 
@@ -143,6 +143,7 @@ All configuration is via environment variables (prefix `PMM_`):
 | `PMM_API_TOKEN` | **yes** | — | Service-account token (`glsa_…`), Viewer role |
 | `PMM_VERIFY_TLS` | no | `true` | Set `false` to allow self-signed PMM certs |
 | `PMM_TIMEOUT_SECONDS` | no | `30` | Per-request timeout to the PMM API |
+| `PMM_RETRIES` | no | `2` | Retries on transient failures (5xx / transport). Set `0` to disable. |
 | `PMM_DEFAULT_TIME_RANGE` | no | `1h` | Default QAN lookback when none given: `1h`,`3h`,`6h`,`12h`,`24h` |
 | `PMM_TRANSPORT` | no | `stdio` | `stdio` or `http` |
 | `PMM_HOST` | no | `0.0.0.0` | HTTP bind host (http transport) |
@@ -166,6 +167,7 @@ All 31 tools are **read-only**.
 | `list_agents` | List monitoring agents (filter by service / node / type) |
 | `get_agent` | Details of one agent by ID |
 | `get_agent_logs` | Recent log lines from an agent (diagnostics) |
+| `list_agent_versions` | Installed pmm-agent versions and update severity |
 
 ### Query Analytics (QAN)
 | Tool | Description |
@@ -174,6 +176,13 @@ All 31 tools are **read-only**.
 | `get_query_metrics` | Detailed metrics (p99, avg, rate, sparkline) for a query or service |
 | `get_query_example` | Real example query texts (with actual parameter values) for a fingerprint |
 | `get_qan_labels` | All QAN dimension labels + values (discover services/clusters with data) |
+| `get_query_plan` | Stored execution plan for a query fingerprint |
+| `get_query_schema` | Table / schema definitions referenced by a query |
+| `get_explain_fingerprint` | Placeholder-safe EXPLAIN form of a query |
+| `get_query_histogram` | Query-time histogram (latency distribution) |
+| `list_qan_metric_names` | All QAN metric column names available |
+| `get_qan_filters` | Filterable dimensions ranked by a main metric |
+| `check_query_exists` | Confirm QAN has ingested a query for a service |
 
 ### Advisors / Health
 | Tool | Description |
@@ -192,19 +201,37 @@ All 31 tools are **read-only**.
 | `list_pitr_timeranges` | Point-in-Time Recovery ranges for an artifact |
 | `list_backup_locations` | Configured storage locations (S3, filesystem…) |
 | `list_artifact_compatible_services` | Services compatible for restore from an artifact |
+| `get_backup_logs` | Raw tool logs from a backup artifact (diagnose failures) |
+| `get_restore_logs` | Raw tool logs from a restore operation |
 
 ### Server / Platform
 | Tool | Description |
 |---|---|
 | `get_server_version` | PMM version, distribution, timestamp |
 | `check_for_updates` | Whether a PMM update is available |
+| `get_update_status` | Progress / init status of a running server update |
 | `get_server_settings` | Server config: retention, telemetry, STT… |
+| `get_readonly_settings` | Non-sensitive subset of settings (works with Viewer tokens) |
 | `get_server_readiness` | Readiness/liveness probe |
 | `get_ha_status` | High-Availability status (leader, members) |
+| `list_ha_nodes` | All HA cluster members |
+| `check_leadership` | Whether this node is the HA leader |
 | `list_changelogs` | Changelogs / release notes on this instance |
 | `list_alert_templates` | Alerting rule templates (expressions, severity, labels) |
 | `list_users` | PMM user accounts |
 | `get_current_user` | The currently authenticated user |
+
+### Real-Time Analytics
+| Tool | Description |
+|---|---|
+| `list_running_queries` | Snapshot of queries currently executing on RTA-enabled services |
+| `list_rta_services` | Services compatible with RTA |
+| `list_rta_sessions` | Active RTA capture sessions |
+
+### Actions
+| Tool | Description |
+|---|---|
+| `get_action` | Read the result of a previously started PMM action (e.g. PT summary). Cannot start or cancel actions. |
 
 ---
 
@@ -232,6 +259,9 @@ PMM_URL=https://pmm.internal PMM_API_TOKEN=glsa_xxx ./pmm-mcp      # stdio
 go vet ./...
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the read-only contract, code style,
+and the checklist before opening a PR.
+
 Project layout:
 
 ```
@@ -240,9 +270,9 @@ Project layout:
 ├── Dockerfile                 # multi-stage: golang:1.25 → distroless static
 ├── docker-compose.yml         # http/streaming deployment
 └── internal/
-    ├── config/                # env-var loading
-    ├── pmm/                   # PMM REST client + default-period helper
-    └── tools/                 # the 31 tools (inventory, qan, advisors, backups, server)
+    ├── config/                # env-var loading + validation
+    ├── pmm/                   # PMM REST client (retries, structured errors, User-Agent)
+    └── tools/                 # the 49 tools (inventory, qan, advisors, backups, server, rta, actions)
 ```
 
 ---
@@ -258,6 +288,9 @@ Project layout:
   proxy in front for anything beyond localhost.
 - **Secrets:** never commit `.env` (it is gitignored). Pass tokens via environment
   or your secrets manager.
+- **Error messages:** the client redacts the bearer token from all errors and
+  truncates the PMM response body to 4 KiB (`internal/pmm/client.go`), so
+  logging a tool error to a chat surface is safe.
 
 ---
 

@@ -29,4 +29,6 @@ func RegisterAll(s *mcp.Server, c *pmm.Client) {
 	registerAdvisors(s, c)
 	registerBackups(s, c)
 	registerServer(s, c)
+	registerRTA(s, c)
+	registerActions(s, c)
 }

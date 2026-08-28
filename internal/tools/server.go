@@ -80,4 +80,36 @@ func registerServer(s *mcp.Server, c *pmm.Client) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 		return result(c.Get(ctx, "/v1/users/me", url.Values{}))
 	})
+
+	// get_readonly_settings — a subset of settings safe to expose to Viewer-only tokens.
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_readonly_settings",
+		Description: "Get the read-only, non-sensitive subset of PMM server settings. Works with tokens that lack permission for the full settings endpoint.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		return result(c.Get(ctx, "/v1/server/settings/readonly", url.Values{}))
+	})
+
+	// get_update_status
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_update_status",
+		Description: "Get the PMM server update / initialization status. Reports whether the server is still bootstrapping after a restart or upgrade.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		return result(c.Post(ctx, "/v1/server/updates:getStatus", map[string]any{}))
+	})
+
+	// check_leadership — HA leader check
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "check_leadership",
+		Description: "Return whether this PMM node is the current HA cluster leader. Useful for scripts that should only run on the leader.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		return result(c.Get(ctx, "/v1/server/leaderHealthCheck", url.Values{}))
+	})
+
+	// list_ha_nodes
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_ha_nodes",
+		Description: "List all nodes participating in PMM High Availability, including their role and status.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		return result(c.Get(ctx, "/v1/ha/nodes", url.Values{}))
+	})
 }

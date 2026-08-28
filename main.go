@@ -24,8 +24,8 @@ const instructions = "Read-only MCP server for Percona Monitoring and Management
 func main() {
 	cfg := config.Load()
 
-	if cfg.URL == "" || cfg.APIToken == "" {
-		fmt.Fprintln(os.Stderr, "ERROR: PMM_URL and PMM_API_TOKEN must be set.")
+	if err := cfg.Validate(); err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -48,11 +48,6 @@ func main() {
 }
 
 func runHTTP(cfg *config.Config, server *mcp.Server) {
-	if cfg.MCPAuthToken == "" {
-		fmt.Fprintln(os.Stderr, "ERROR: PMM_MCP_AUTH_TOKEN must be set when using HTTP transport.")
-		os.Exit(1)
-	}
-
 	handler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
 		nil,

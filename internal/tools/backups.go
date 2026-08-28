@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"net/url"
+	"strconv"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/percona/pmm-mcp/internal/pmm"
@@ -76,4 +77,46 @@ func registerBackups(s *mcp.Server, c *pmm.Client) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in compatIn) (*mcp.CallToolResult, any, error) {
 		return result(c.Get(ctx, "/v1/backups/artifacts/"+in.ArtifactID+"/compatibleServices", url.Values{}))
 	})
+
+	// get_backup_logs
+	type getBackupLogsIn struct {
+		ArtifactID string `json:"artifact_id" jsonschema:"The backup artifact ID whose tool logs should be returned."`
+		Offset     int    `json:"offset,omitempty" jsonschema:"Byte offset into the log stream."`
+		Limit      int    `json:"limit,omitempty" jsonschema:"Maximum number of log lines to return."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_backup_logs",
+		Description: "Retrieve the raw tool logs from a completed or failed backup artifact. Use this to diagnose backup failures.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getBackupLogsIn) (*mcp.CallToolResult, any, error) {
+		q := url.Values{}
+		if in.Offset > 0 {
+			q.Set("offset", intToStr(in.Offset))
+		}
+		if in.Limit > 0 {
+			q.Set("limit", intToStr(in.Limit))
+		}
+		return result(c.Get(ctx, "/v1/backups/"+in.ArtifactID+"/logs", q))
+	})
+
+	// get_restore_logs
+	type getRestoreLogsIn struct {
+		RestoreID string `json:"restore_id" jsonschema:"The restore operation ID whose tool logs should be returned."`
+		Offset    int    `json:"offset,omitempty" jsonschema:"Byte offset into the log stream."`
+		Limit     int    `json:"limit,omitempty" jsonschema:"Maximum number of log lines to return."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_restore_logs",
+		Description: "Retrieve the raw tool logs from a restore operation. Use this to diagnose restore failures.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getRestoreLogsIn) (*mcp.CallToolResult, any, error) {
+		q := url.Values{}
+		if in.Offset > 0 {
+			q.Set("offset", intToStr(in.Offset))
+		}
+		if in.Limit > 0 {
+			q.Set("limit", intToStr(in.Limit))
+		}
+		return result(c.Get(ctx, "/v1/backups/restores/"+in.RestoreID+"/logs", q))
+	})
 }
+
+func intToStr(n int) string { return strconv.Itoa(n) }

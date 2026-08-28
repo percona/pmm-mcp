@@ -153,4 +153,130 @@ func registerQAN(s *mcp.Server, c *pmm.Client) {
 			"period_start_to":   to,
 		}))
 	})
+
+	// get_query_plan
+	type getQueryPlanIn struct {
+		QueryID string `json:"queryid" jsonschema:"The query fingerprint ID whose stored execution plan should be returned."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_query_plan",
+		Description: "Get the stored execution plan (planid + plan text) for a query fingerprint. Useful for reviewing how the database executes a slow query.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getQueryPlanIn) (*mcp.CallToolResult, any, error) {
+		return result(c.Get(ctx, "/v1/qan/query/"+in.QueryID+"/plan", nil))
+	})
+
+	// get_query_schema
+	type getQuerySchemaIn struct {
+		ServiceID string `json:"service_id" jsonschema:"The monitored service ID."`
+		QueryID   string `json:"query_id" jsonschema:"The query fingerprint ID."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_query_schema",
+		Description: "Get the table/schema definitions referenced by a query fingerprint on a given service.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getQuerySchemaIn) (*mcp.CallToolResult, any, error) {
+		return result(c.Post(ctx, "/v1/qan/query:getSchema", map[string]any{
+			"service_id": in.ServiceID,
+			"query_id":   in.QueryID,
+		}))
+	})
+
+	// get_explain_fingerprint
+	type getExplainFingerprintIn struct {
+		ServiceID string `json:"serviceid" jsonschema:"The monitored service ID."`
+		QueryID   string `json:"query_id" jsonschema:"The query fingerprint ID."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_explain_fingerprint",
+		Description: "Get the EXPLAIN-fingerprint form of a query — a placeholder-safe version PMM uses to run EXPLAIN against a service.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getExplainFingerprintIn) (*mcp.CallToolResult, any, error) {
+		return result(c.Post(ctx, "/v1/qan:explainFingerprint", map[string]any{
+			"serviceid": in.ServiceID,
+			"query_id":  in.QueryID,
+		}))
+	})
+
+	// get_query_histogram
+	type getQueryHistogramIn struct {
+		QueryID         string `json:"queryid,omitempty" jsonschema:"Query fingerprint ID to build the histogram for."`
+		ServiceName     string `json:"service_name,omitempty" jsonschema:"Optionally scope to a service name."`
+		PeriodStartFrom string `json:"period_start_from,omitempty" jsonschema:"ISO8601 start time."`
+		PeriodStartTo   string `json:"period_start_to,omitempty" jsonschema:"ISO8601 end time."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_query_histogram",
+		Description: "Get a query-time histogram for a query fingerprint. Reveals latency distribution and multi-modal behavior a p99 hides.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getQueryHistogramIn) (*mcp.CallToolResult, any, error) {
+		from, to := c.DefaultPeriod()
+		if in.PeriodStartFrom != "" {
+			from = in.PeriodStartFrom
+		}
+		if in.PeriodStartTo != "" {
+			to = in.PeriodStartTo
+		}
+		body := map[string]any{
+			"period_start_from": from,
+			"period_start_to":   to,
+		}
+		if in.QueryID != "" {
+			body["queryid"] = in.QueryID
+		}
+		if in.ServiceName != "" {
+			body["labels"] = []map[string]any{{"key": "service_name", "value": []string{in.ServiceName}}}
+		}
+		return result(c.Post(ctx, "/v1/qan:getHistogram", body))
+	})
+
+	// list_qan_metric_names
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_qan_metric_names",
+		Description: "List all QAN metric column names available on this PMM instance. Useful before choosing a column list for get_query_report.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+		return result(c.Post(ctx, "/v1/qan/metrics:getNames", map[string]any{}))
+	})
+
+	// get_qan_filters
+	type getQANFiltersIn struct {
+		PeriodStartFrom string `json:"period_start_from,omitempty" jsonschema:"ISO8601 start time."`
+		PeriodStartTo   string `json:"period_start_to,omitempty" jsonschema:"ISO8601 end time."`
+		MainMetricName  string `json:"main_metric_name,omitempty" jsonschema:"Main metric to rank filters by (e.g. 'query_time')."`
+		ServiceName     string `json:"service_name,omitempty" jsonschema:"Optionally scope to a service name."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_qan_filters",
+		Description: "Get filterable QAN dimensions and their values, ranked by a metric. Helpful for narrowing down which cluster/service/user contributes most load.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getQANFiltersIn) (*mcp.CallToolResult, any, error) {
+		from, to := c.DefaultPeriod()
+		if in.PeriodStartFrom != "" {
+			from = in.PeriodStartFrom
+		}
+		if in.PeriodStartTo != "" {
+			to = in.PeriodStartTo
+		}
+		body := map[string]any{
+			"period_start_from": from,
+			"period_start_to":   to,
+		}
+		if in.MainMetricName != "" {
+			body["main_metric_name"] = in.MainMetricName
+		}
+		if in.ServiceName != "" {
+			body["labels"] = []map[string]any{{"key": "service_name", "value": []string{in.ServiceName}}}
+		}
+		return result(c.Post(ctx, "/v1/qan/metrics:getFilters", body))
+	})
+
+	// check_query_exists
+	type checkQueryExistsIn struct {
+		ServiceID string `json:"serviceid" jsonschema:"The monitored service ID."`
+		Query     string `json:"query" jsonschema:"The query fingerprint (or full text) to check for in ClickHouse."`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "check_query_exists",
+		Description: "Check whether QAN has ingested a given query fingerprint for a service. Useful to confirm the agent is reporting data before deeper analysis.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in checkQueryExistsIn) (*mcp.CallToolResult, any, error) {
+		return result(c.Post(ctx, "/v1/qan/query:exists", map[string]any{
+			"serviceid": in.ServiceID,
+			"query":     in.Query,
+		}))
+	})
 }
